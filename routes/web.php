@@ -1,39 +1,35 @@
 <?php
 
-/*
-|--------------------------------------------------------------------------
-| Web Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider within a group which
-| contains the "web" middleware group. Now create something great!
-|
-*/
+use App\Http\Controllers\ArticuloController;
+use App\Http\Controllers\ClienteController;
+use App\Http\Controllers\EmpleadoController;
+use App\Http\Controllers\InicioController;
+use App\Http\Controllers\InventarioController;
+use App\Http\Controllers\LoginController;
+use App\Http\Controllers\MaterialController;
+use App\Http\Controllers\OrdenController;
+use App\Http\Controllers\ServicioController;
+use App\Http\Controllers\UsuarioController;
+use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('auth.login');
+Route::middleware('guest')->group(function () {
+    Route::get('login', [LoginController::class, 'formulario'])->name('login');
+    Route::post('login', [LoginController::class, 'entrar']);
 });
 
-// Route::get('/', function () {
-//     return view('auth.register');
-// });
+Route::middleware('auth')->group(function () {
+    Route::get('/', InicioController::class)->name('inicio');
+    Route::post('salir', [LoginController::class, 'salir'])->name('salir');
 
-Route::POST('login', 'Auth\LoginController@login')->name('login');
-Route::POST('register', 'Auth\RegisterController@register')->name('register');
+    Route::resource('clientes', ClienteController::class)->except('show');
+    Route::resource('empleados', EmpleadoController::class)->except('show');
+    Route::resource('articulos', ArticuloController::class)->except('show');
+    Route::resource('materiales', MaterialController::class)->except('show')->parameters(['materiales' => 'material']);
+    Route::resource('servicios', ServicioController::class)->except('show');
+    Route::resource('inventario', InventarioController::class)->except('show');
 
-Auth::routes();
+    Route::resource('ordenes', OrdenController::class)->only('index', 'create', 'store', 'show')->parameters(['ordenes' => 'orden']);
+    Route::post('ordenes/{orden}/anular', [OrdenController::class, 'anular'])->name('ordenes.anular');
 
-Route::get('/home', 'HomeController@index')->name('home');
-
-Route::resource('empleados', 'EmpleadosController');
-Route::resource('clientes', 'ClientesController');
-Route::resource('articulo', 'ArticuloController');
-Route::resource('detalle', 'DetalleController');
-Route::resource('inventario', 'InventarioController');
-Route::resource('material', 'MaterialController');
-Route::resource('ordenc', 'OrdencController');
-Route::resource('servicios', 'ServiciosController');
-Route::resource('servicioxorden', 'ServicioxordenController');
-
-
+    Route::resource('usuarios', UsuarioController::class)->except('show')->middleware('can:administrar');
+});

@@ -2,86 +2,76 @@
 
 namespace App\Http\Controllers;
 
-use App\Articulo;
+use App\Models\Articulo;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
 
 class ArticuloController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
+    public function index(Request $request): View
     {
-        //
-        return view('articulo.index');
+        return view('articulos.index', [
+            'registros' => $this->buscar($request, Articulo::query(), ['nombre', 'descripcion', 'marca', 'estilo', 'color']),
+        ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
+    public function create(): View
     {
-        //
-        return view('articulo.create');
+        return view('articulos.form', ['articulo' => new Articulo]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
-        //
+        $datos = $request->validate($this->reglas());
+        $datos = $this->subirFoto($request, $datos);
+        Articulo::create($datos);
+
+        return redirect()->route('articulos.index')->with('estado', 'Registro guardado.');
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  \App\Articulo  $articulo
-     * @return \Illuminate\Http\Response
-     */
-    public function show(Articulo $articulo)
+    public function edit(Articulo $articulo): View
     {
-        //
+        return view('articulos.form', compact('articulo'));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  \App\Articulo  $articulo
-     * @return \Illuminate\Http\Response
-     */
-    public function edit(Articulo $articulo)
+    public function update(Request $request, Articulo $articulo): RedirectResponse
     {
-        //
+        $datos = $request->validate($this->reglas($articulo));
+        $datos = $this->subirFoto($request, $datos);
+        $anterior = $articulo->foto;
+        $articulo->update($datos);
+
+        if (isset($datos['foto']) && $anterior) {
+            Storage::disk('public')->delete($anterior);
+        }
+
+        return redirect()->route('articulos.index')->with('estado', 'Cambios guardados.');
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Articulo  $articulo
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, Articulo $articulo)
+    public function destroy(Articulo $articulo): RedirectResponse
     {
-        //
+        $enUso = $articulo->inventario()->exists();
+
+        if (! $enUso && $articulo->foto) {
+            Storage::disk('public')->delete($articulo->foto);
+        }
+
+        return $this->borrar($articulo, $enUso, 'articulos.index');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  \App\Articulo  $articulo
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy(Articulo $articulo)
+    private function reglas(?Articulo $articulo = null): array
     {
-        //
+        return [
+            'nombre' => 'required|string|max:100',
+            'descripcion' => 'nullable|string|max:250',
+            'marca' => 'nullable|string|max:100',
+            'talla' => 'nullable|string|max:20',
+            'estilo' => 'nullable|string|max:100',
+            'color' => 'nullable|string|max:100',
+            'precio' => 'required|numeric|decimal:0,2|between:0.01,999999.99',
+            'foto' => 'nullable|image|mimes:jpg,png,webp|max:4096',
+        ];
     }
 }

@@ -2,86 +2,56 @@
 
 namespace App\Http\Controllers;
 
-use App\Material;
+use App\Models\Material;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class MaterialController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index()
+    public function index(Request $request): View
     {
-        //
-        return view('material.index');
+        return view('materiales.index', [
+            'registros' => $this->buscar($request, Material::query(), ['descripcion']),
+        ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
+    public function create(): View
     {
-        //
-        return view('material.create');
+        return view('materiales.form', ['material' => new Material]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
-        //
+        $datos = $request->validate($this->reglas());
+        Material::create($datos);
+
+        return redirect()->route('materiales.index')->with('estado', 'Registro guardado.');
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  \App\Material  $material
-     * @return \Illuminate\Http\Response
-     */
-    public function show(Material $material)
+    public function edit(Material $material): View
     {
-        //
+        return view('materiales.form', compact('material'));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  \App\Material  $material
-     * @return \Illuminate\Http\Response
-     */
-    public function edit(Material $material)
+    public function update(Request $request, Material $material): RedirectResponse
     {
-        //
+        $datos = $request->validate($this->reglas($material));
+        $material->update($datos);
+
+        return redirect()->route('materiales.index')->with('estado', 'Cambios guardados.');
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Material  $material
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, Material $material)
+    public function destroy(Material $material): RedirectResponse
     {
-        //
+        return $this->borrar($material, $material->inventario()->exists(), 'materiales.index');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  \App\Material  $material
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy(Material $material)
+    private function reglas(?Material $material = null): array
     {
-        //
+        return [
+            'descripcion' => ['required', 'string', 'max:250', Rule::unique('materiales')->ignore($material)],
+        ];
     }
 }
